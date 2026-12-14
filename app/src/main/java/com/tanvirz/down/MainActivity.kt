@@ -127,7 +127,6 @@ class MainActivity : AppCompatActivity() {
                 YoutubeDL.getInstance().init(application)
                 FFmpeg.getInstance().init(application)
                 engineReady = true
-                try { YoutubeDL.getInstance().updateYoutubeDL(application, YoutubeDL.UpdateChannel.STABLE) } catch (_: Exception) {}
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Engine init failed: ${e.message}" }
             }
@@ -146,7 +145,6 @@ class MainActivity : AppCompatActivity() {
             .setItems(qualities.map { it.first }.toTypedArray()) { _, i -> startDownload(url, qualities[i].second) }
             .show()
     }
-
     private fun startDownload(url: String, h: Int) {
         busy = true
         bar.visibility = View.VISIBLE; bar.progress = 0
@@ -162,4 +160,46 @@ class MainActivity : AppCompatActivity() {
                     addOption("--no-mtime")
                     addOption("-o", tmp.absolutePath + "/%(title).80s.%(ext)s")
                 }
-                Yo
+                YoutubeDL.getInstance().execute(req, "tanvirz") { p, _, _ ->
+                    runOnUiThread { bar.progress = p.toInt(); status.text = "Downloading… ${p.toInt()}%" }
+                }
+                val files = tmp.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
+                    ?: emptyList()
+                if (files.isEmpty()) throw Exception("No file produced")
+                files.forEach { saveToDownloads(it); it.delete() }
+                runOnUiThread { status.text = "✅ Saved to Downloads/TanvirzDown"; bar.progress = 100 }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "❌ ${e.message?.take(160)}" }
+            } finally {
+                busy = false
+                runOnUiThread { bar.visibility = View.GONE }
+            }
+        }.start()
+    }
+
+    private fun saveToDownloads(f: File) {
+        val mime = when (f.extension.lowercase()) {
+            "mp4" -> "video/mp4"; "mkv" -> "video/x-matroska"; "webm" -> "video/webm"
+            "m4a" -> "audio/mp4"; "mp3" -> "audio/mpeg"; else -> "application/octet-stream"
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val cv = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, f.name)
+                put(MediaStore.Downloads.MIME_TYPE, mime)
+                put(MediaStore.Downloads.RELATIVE_PATH, "Download/TanvirzDown")
+            }
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)
+                ?: throw Exception("Cannot create file in Downloads")
+            contentResolver.openOutputStream(uri)!!.use { out -> f.inputStream().use { it.copyTo(out) } }
+        } else {
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "TanvirzDown")
+            dir.mkdirs()
+            f.copyTo(File(dir, f.name), overwrite = true)
+        }
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { if (web.canGoBack()) web.goBack() else super.onBackPressed() }
+}
