@@ -126,6 +126,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 YoutubeDL.getInstance().init(application)
                 FFmpeg.getInstance().init(application)
+                try { YoutubeDL.getInstance().updateYoutubeDL(application) } catch (e: Throwable) {}
                 engineReady = true
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Engine init failed: ${e.message}" }
