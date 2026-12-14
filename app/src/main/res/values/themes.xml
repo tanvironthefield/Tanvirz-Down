@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.TanvirzDown" parent="Theme.AppCompat.DayNight.NoActionBar" />
+</resources>
